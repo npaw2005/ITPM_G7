@@ -9,6 +9,7 @@
 
 ## Sprint cadence
 
+- Use the WSL2 Debian workspace opened with `code .`; Windows Chrome is only the remote DevTools browser, not the application runtime.
 - Sprint length: two weeks.
 - Sprint Planning: select stories from the top of the ordered Product Backlog and agree the Sprint Goal.
 - Daily Scrum: async updates in Jira once per workday with completed work, plan for the day, and blockers.

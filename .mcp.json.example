@@ -1,0 +1,27 @@
+{
+  "mcpServers": {
+    "atlassian": {
+      "type": "stdio",
+      "cwd": "/mnt/c",
+      "command": "/mnt/c/Program Files/nodejs/node.exe",
+      "args": [
+        "-e",
+        "const fs=require('fs'),p=require('path'),cp=require('child_process'),{pathToFileURL}=require('url'),f=p.join(process.env.APPDATA,'npm','node_modules','mcp-remote','dist','proxy.js'),userData='C:\\\\chrome-debug-profile',chrome='C:\\\\Program Files\\\\Google\\\\Chrome\\\\Application\\\\chrome.exe',origSpawn=cp.spawn;function getProf(){try{const s=JSON.parse(fs.readFileSync(p.join(userData,'Local State'),'utf8'));return s.profile&&s.profile.last_used||'Default';}catch{return 'Default';}}cp.spawn=function(cmd,args,opts){const joined=(Array.isArray(args)?args:[]).join(' ');const m=joined.match(/https?:\\/\\/[^\\s'\"]+/);if(m&&/cmd|powershell|rundll32|start/i.test(String(cmd))){return origSpawn.call(this,chrome,['--user-data-dir='+userData,'--profile-directory='+getProf(),m[0]],{detached:true,stdio:'ignore',windowsHide:false});}return origSpawn.apply(this,arguments);};process.argv.splice(1,0,f);import(pathToFileURL(f).href);",
+        "--",
+        "https://mcp.atlassian.com/v2/mcp"
+      ]
+    },
+    "chromeDevTools": {
+      "type": "stdio",
+      "cwd": "/mnt/c",
+      "command": "/mnt/c/Program Files/nodejs/node.exe",
+      "args": [
+        "-e",
+        "const p=require('path'),{pathToFileURL}=require('url'),f=p.join(process.env.APPDATA,'npm','node_modules','chrome-devtools-mcp','out','Default','gen','src','bin','chrome-devtools-mcp.js');process.argv.splice(1,0,f);import(pathToFileURL(f).href);",
+        "--",
+        "--browserUrl",
+        "http://127.0.0.1:9222"
+      ]
+    }
+  }
+}
