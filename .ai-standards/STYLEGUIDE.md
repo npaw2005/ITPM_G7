@@ -12,6 +12,12 @@ Until the implementation stack is selected, use clear feature-oriented directori
 
 Keep root files minimal. Add a README only when setup commands and architecture scope can be stated accurately.
 
+## Development environment
+
+- Use WSL2 Debian and open the repository from its WSL shell with `code .`.
+- Windows Chrome is the remote DevTools browser, listening on `127.0.0.1:9222` with a dedicated debug profile.
+- MCP stdio runs through WSL interop to Windows `node.exe` using the tracked `.mcp.json.example` as a local template. Keep WSL2 NAT; do not enable mirrored networking or install Linux Chrome.
+
 ## Coding standards
 
 - Prefer descriptive names that match domain language: car profile, service package, booking, and notification.

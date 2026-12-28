@@ -13,6 +13,9 @@ Examples:
 - `test/PROJ-21-recommendation-edge-cases`
 - `docs/PROJ-25-ai-feature-documentation`
 
+Run Git, `gh`, and MCP commands from the WSL2 Debian shell opened with `code .`.
+The local `.mcp.json` is gitignored; commit shared MCP template changes to `.mcp.json.example`, never machine-specific settings or credentials.
+
 ## Commit format
 
 Use Conventional Commit format with a Jira key in the scope:

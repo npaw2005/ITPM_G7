@@ -13,6 +13,12 @@ These instructions apply to all human and AI contributors working in this reposi
 
 ## Working practice
 
+- Read `README.md` before scaffolding. Follow the documented stack; if a decision is still marked undecided, ask rather than choosing a framework, database, or provider.
+- The standard developer environment is WSL2 Debian opened with `code .`. Do not install Linux Chrome or enable mirrored networking.
+- Verify Windows Chrome through Windows PowerShell or a read-only `chromeDevTools` `list_pages` call in the same Copilot session; do not rely on WSL-side `curl` to Windows loopback.
+- Authenticate Atlassian MCP before Jira reads; do not call `getAccessibleAtlassianResources` while it is unauthenticated. Bound Jira searches with project/key/date criteria.
+- `chromeDevTools` runs on Windows: inline browser tools work directly, while disk `filePath` arguments require Windows paths.
+- Never commit `.mcp.json` or `.mcp-auth/`, or paste tokens or OAuth callback URLs/query strings.
 - Read the repository structure and existing patterns before implementation.
 - Use testable acceptance criteria and add focused tests for behavior changed or introduced.
 - Use shift-left quality: developers add unit or component tests and peer-review PRs; QA verifies acceptance criteria, edge cases, exploratory behavior, and PR evidence.
