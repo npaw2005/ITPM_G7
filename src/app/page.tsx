@@ -11,11 +11,22 @@ type Car = {
   registration: string | null;
 };
 
+type FieldErrors = Record<string, string[]>;
+
+const fieldLabels: Record<string, string> = {
+  make: "Make",
+  model: "Model",
+  year: "Year",
+  mileage: "Mileage",
+  registration: "Registration",
+};
+
 export default function Home() {
   const [authenticated, setAuthenticated] = useState(false);
   const [cars, setCars] = useState<Car[]>([]);
   const [message, setMessage] = useState("");
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   async function loadCars() {
     const response = await fetch("/api/cars");
@@ -59,7 +70,8 @@ export default function Home() {
 
   async function submitCar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const body = Object.fromEntries(form);
     const response = await fetch("/api/cars", {
       method: "POST",
@@ -68,10 +80,12 @@ export default function Home() {
     });
     const data = await response.json();
     if (!response.ok) {
+      setFieldErrors(data.fields ?? {});
       setMessage(data.error ?? "Could not save the car.");
       return;
     }
-    event.currentTarget.reset();
+    formElement.reset();
+    setFieldErrors({});
     setMessage("");
     await loadCars();
   }
@@ -156,6 +170,16 @@ export default function Home() {
             <input name="registration" placeholder="Registration (optional)" />
             <button type="submit" className="rounded bg-blue-700 px-4 py-2 text-white">Add car</button>
           </form>
+          {Object.keys(fieldErrors).length > 0 && (
+            <div role="alert" className="mt-3 rounded border border-red-300 bg-red-50 p-3 text-red-800">
+              {Object.entries(fieldErrors).map(([field, errors]) => (
+                <div key={field} className="mt-1">
+                  <strong>{fieldLabels[field] ?? field}:</strong>{" "}
+                  {errors.join(" ")}
+                </div>
+              ))}
+            </div>
+          )}
 
           {cars.length === 0 ? (
             <p className="mt-6 text-gray-600">No cars have been added.</p>
