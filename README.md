@@ -37,9 +37,9 @@ DATABASE_URL="file:./dev.db"
 SESSION_SECRET=replace_with_a_locally_generated_random_secret
 ```
 
-## Planned Commands (Once `SCRUM-17` Scaffolds the App)
+## Local Commands
 
-Until `SCRUM-17` (`US-1`) merges the Next.js scaffold, there is no runnable app yet. Once scaffolded, the repository will use:
+After copying `.env.example` to `.env` and generating a local session secret:
 
 ```bash
 npm install          # install dependencies

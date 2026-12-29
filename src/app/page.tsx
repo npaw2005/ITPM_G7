@@ -1,0 +1,185 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+
+type Car = {
+  id: string;
+  make: string;
+  model: string;
+  year: number;
+  mileage: number;
+  registration: string | null;
+};
+
+export default function Home() {
+  const [authenticated, setAuthenticated] = useState(false);
+  const [cars, setCars] = useState<Car[]>([]);
+  const [message, setMessage] = useState("");
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+
+  async function loadCars() {
+    const response = await fetch("/api/cars");
+    if (response.status === 401) {
+      setAuthenticated(false);
+      setCars([]);
+      return;
+    }
+    if (!response.ok) {
+      setMessage("Could not load cars.");
+      return;
+    }
+    setAuthenticated(true);
+    setCars(await response.json());
+  }
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadCars();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const body = Object.fromEntries(form);
+    const response = await fetch(`/api/auth/${authMode}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      setMessage(data.error ?? "Authentication failed.");
+      return;
+    }
+    setMessage("");
+    await loadCars();
+  }
+
+  async function submitCar(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const body = Object.fromEntries(form);
+    const response = await fetch("/api/cars", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      setMessage(data.error ?? "Could not save the car.");
+      return;
+    }
+    event.currentTarget.reset();
+    setMessage("");
+    await loadCars();
+  }
+
+  async function removeCar(id: string) {
+    const response = await fetch(`/api/cars/${id}`, { method: "DELETE" });
+    if (!response.ok) {
+      setMessage("Could not remove the car.");
+      return;
+    }
+    await loadCars();
+  }
+
+  async function editCar(car: Car) {
+    const mileage = window.prompt("Current mileage", String(car.mileage));
+    if (mileage === null) return;
+    const make = window.prompt("Make", car.make);
+    if (make === null) return;
+    const model = window.prompt("Model", car.model);
+    if (model === null) return;
+    const year = window.prompt("Year", String(car.year));
+    if (year === null) return;
+
+    const response = await fetch(`/api/cars/${car.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        make,
+        model,
+        year,
+        mileage,
+        registration: car.registration ?? "",
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      setMessage(data.error ?? "Could not update the car.");
+      return;
+    }
+    setMessage("");
+    await loadCars();
+  }
+
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setAuthenticated(false);
+    setCars([]);
+  }
+
+  return (
+    <main className="mx-auto min-h-screen max-w-4xl p-6">
+      <h1 className="text-3xl font-bold">Smart Car Service</h1>
+      {message && <p role="alert" className="mt-4 rounded bg-red-50 p-3 text-red-800">{message}</p>}
+
+      {!authenticated ? (
+        <section className="mt-8 max-w-md rounded border p-5">
+          <div className="mb-4 flex gap-3">
+            <button type="button" onClick={() => setAuthMode("login")} className="underline">Login</button>
+            <button type="button" onClick={() => setAuthMode("register")} className="underline">Register</button>
+          </div>
+          <form onSubmit={submitAuth} className="grid gap-3">
+            {authMode === "register" && <input name="name" placeholder="Full name" required />}
+            <input name="email" type="email" placeholder="Email" required />
+            <input name="password" type="password" placeholder="Password (8+ characters)" minLength={8} required />
+            <button type="submit" className="rounded bg-blue-700 px-4 py-2 text-white">
+              {authMode === "register" ? "Create account" : "Login"}
+            </button>
+          </form>
+        </section>
+      ) : (
+        <section className="mt-8">
+          <div className="mb-6 flex items-center justify-between">
+            <h2 className="text-xl font-semibold">My cars</h2>
+            <button type="button" onClick={logout} className="underline">Logout</button>
+          </div>
+
+          <form onSubmit={submitCar} className="grid gap-3 rounded border p-5 sm:grid-cols-2">
+            <input name="make" placeholder="Make" required />
+            <input name="model" placeholder="Model" required />
+            <input name="year" type="number" placeholder="Year" required />
+            <input name="mileage" type="number" min="0" step="1" placeholder="Mileage" required />
+            <input name="registration" placeholder="Registration (optional)" />
+            <button type="submit" className="rounded bg-blue-700 px-4 py-2 text-white">Add car</button>
+          </form>
+
+          {cars.length === 0 ? (
+            <p className="mt-6 text-gray-600">No cars have been added.</p>
+          ) : (
+            <ul className="mt-6 grid gap-3">
+              {cars.map((car) => (
+                <li key={car.id} className="flex items-center justify-between rounded border p-4">
+                  <div>
+                    <strong>{car.make} {car.model}</strong>
+                    <span className="block">Year: {car.year} · Mileage: {car.mileage}</span>
+                    {car.registration && <span className="block">Registration: {car.registration}</span>}
+                  </div>
+                  <div className="flex gap-3">
+                    <button type="button" onClick={() => editCar(car)} className="underline">Edit</button>
+                    <button type="button" onClick={() => removeCar(car.id)} className="text-red-700 underline">
+                      Remove
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </main>
+  );
+}
