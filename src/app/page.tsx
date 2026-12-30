@@ -21,12 +21,21 @@ const fieldLabels: Record<string, string> = {
   registration: "Registration",
 };
 
+type Recommendation = {
+  source: "gemini" | "fallback";
+  serviceName: string;
+  explanation: string;
+  nextServiceMileage: number;
+  syntheticDataDisclaimer: string;
+};
+
 export default function Home() {
   const [authenticated, setAuthenticated] = useState(false);
   const [cars, setCars] = useState<Car[]>([]);
   const [message, setMessage] = useState("");
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [recommendation, setRecommendation] = useState<Recommendation | null>(null);
 
   async function loadCars() {
     const response = await fetch("/api/cars");
@@ -97,6 +106,22 @@ export default function Home() {
       return;
     }
     await loadCars();
+  }
+
+  async function recommend(car: Car) {
+    setRecommendation(null);
+    const response = await fetch("/api/recommendations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ carId: car.id }),
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      setMessage(data.error ?? "Could not recommend a service.");
+      return;
+    }
+    setMessage("");
+    setRecommendation(data);
   }
 
   async function editCar(car: Car) {
@@ -193,6 +218,9 @@ export default function Home() {
                     {car.registration && <span className="block">Registration: {car.registration}</span>}
                   </div>
                   <div className="flex gap-3">
+                    <button type="button" onClick={() => void recommend(car)} className="underline">
+                      Recommend
+                    </button>
                     <button type="button" onClick={() => editCar(car)} className="underline">Edit</button>
                     <button type="button" onClick={() => removeCar(car.id)} className="text-red-700 underline">
                       Remove
@@ -201,6 +229,19 @@ export default function Home() {
                 </li>
               ))}
             </ul>
+          )}
+          {recommendation && (
+            <section className="mt-6 rounded border p-5" aria-live="polite">
+              <h3 className="text-lg font-semibold">{recommendation.serviceName}</h3>
+              <p className="mt-2">{recommendation.explanation}</p>
+              <p className="mt-2">
+                Next service consideration: {recommendation.nextServiceMileage.toLocaleString()} miles
+              </p>
+              <p className="mt-2 text-sm text-gray-600">
+                Source: {recommendation.source === "gemini" ? "Gemini" : "deterministic fallback"}
+              </p>
+              <p className="mt-2 text-sm text-gray-600">{recommendation.syntheticDataDisclaimer}</p>
+            </section>
           )}
         </section>
       )}
