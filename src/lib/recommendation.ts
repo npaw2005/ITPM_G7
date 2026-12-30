@@ -24,9 +24,11 @@ export const KNOWN_SERVICE_PACKAGES = [
 ] as const;
 
 const geminiRecommendationCache = new Map<string, Recommendation>();
+const inFlightGeminiRequests = new Map<string, Promise<Recommendation | null>>();
 
 export function clearRecommendationCache() {
   geminiRecommendationCache.clear();
+  inFlightGeminiRequests.clear();
 }
 
 function cacheKey(input: RecommendationInput) {
@@ -131,6 +133,8 @@ async function getGeminiRecommendation(input: RecommendationInput): Promise<Reco
   const key = cacheKey(input);
   const cached = geminiRecommendationCache.get(key);
   if (cached) return cached;
+  const inFlight = inFlightGeminiRequests.get(key);
+  if (inFlight) return inFlight;
   const prompt = [
     "Return one JSON object only, with keys serviceName, explanation, nextServiceMileage.",
     "serviceName: concise service package name.",
@@ -141,38 +145,44 @@ async function getGeminiRecommendation(input: RecommendationInput): Promise<Reco
     `Current mileage: ${input.mileage}.`,
   ].join("\n");
 
-  try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0,
-            responseMimeType: "application/json",
-          },
-        }),
-      },
-    );
-    if (!response.ok) return null;
-    const data = await response.json() as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const text = data.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
-    const parsed = parseGeminiRecommendation(text, input);
-    if (!parsed || parsed.nextServiceMileage <= Number(input.mileage)) return null;
-    const recommendation = {
-      source: "gemini",
-      ...parsed,
-      syntheticDataDisclaimer: DISCLAIMER,
-    } satisfies Recommendation;
-    geminiRecommendationCache.set(key, recommendation);
-    return recommendation;
-  } catch {
-    return null;
-  }
+  const request = (async () => {
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0,
+              responseMimeType: "application/json",
+            },
+          }),
+        },
+      );
+      if (!response.ok) return null;
+      const data = await response.json() as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const text = data.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
+      const parsed = parseGeminiRecommendation(text, input);
+      if (!parsed || parsed.nextServiceMileage <= Number(input.mileage)) return null;
+      const recommendation = {
+        source: "gemini",
+        ...parsed,
+        syntheticDataDisclaimer: DISCLAIMER,
+      } satisfies Recommendation;
+      geminiRecommendationCache.set(key, recommendation);
+      return recommendation;
+    } catch {
+      return null;
+    } finally {
+      inFlightGeminiRequests.delete(key);
+    }
+  })();
+  inFlightGeminiRequests.set(key, request);
+  return request;
 }
 
 export async function recommendService(input: RecommendationInput): Promise<Recommendation> {

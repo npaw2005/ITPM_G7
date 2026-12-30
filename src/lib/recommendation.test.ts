@@ -175,4 +175,51 @@ describe("recommendService", () => {
     expect(second).toEqual(first);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("deduplicates concurrent Gemini requests for equal inputs", async () => {
+    process.env.GEMINI_API_KEY = "test-key";
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          candidates: [{
+            content: {
+              parts: [{
+                text: JSON.stringify({
+                  serviceName: "Routine oil, filters and brake inspection",
+                  explanation:
+                    "Toyota Corolla at 25000 miles needs routine inspection.",
+                  nextServiceMileage: 30_000,
+                }),
+              }],
+            },
+          }],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          candidates: [{
+            content: {
+              parts: [{
+                text: JSON.stringify({
+                  serviceName: "Major inspection: fluids, filters, brakes and battery",
+                  explanation:
+                    "Toyota Corolla at 25000 miles needs major inspection.",
+                  nextServiceMileage: 40_000,
+                }),
+              }],
+            },
+          }],
+        }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const [first, second] = await Promise.all([
+      recommendService(input),
+      recommendService(input),
+    ]);
+    expect(second).toEqual(first);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

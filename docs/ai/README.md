@@ -21,7 +21,8 @@ for the Smart Car Service project, not a mechanic's diagnosis.
 4. Gemini output must use one of the four approved fallback package names and
    an explanation that names the vehicle make/model and current mileage.
 5. A successful Gemini result is cached in process memory by exact vehicle and
-   mileage input so repeated equal inputs remain reproducible.
+   mileage input, and concurrent equal requests share one in-flight provider
+   request, so repeated equal inputs remain reproducible.
 6. If the key is missing, the request fails, Gemini output is rejected, or
    Gemini returns invalid JSON, the service returns the deterministic
    mileage-band fallback.
