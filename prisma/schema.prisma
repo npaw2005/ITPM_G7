@@ -14,6 +14,7 @@ model User {
   passwordHash String
   role         String   @default("customer")
   cars         Car[]
+  bookings     ServiceBooking[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }
@@ -27,8 +28,25 @@ model Car {
   year         Int
   mileage      Int
   registration String?
+  bookings     ServiceBooking[]
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   @@index([ownerId])
+}
+
+model ServiceBooking {
+  id          String   @id @default(cuid())
+  customerId  String
+  customer    User     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  carId       String
+  car         Car      @relation(fields: [carId], references: [id], onDelete: Cascade)
+  serviceName String
+  startsAt    DateTime
+  status      String   @default("BOOKED")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([customerId, startsAt])
+  @@index([carId])
 }
