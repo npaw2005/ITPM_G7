@@ -16,6 +16,28 @@ export type Recommendation = {
 const DISCLAIMER =
   "Synthetic demonstration output only. Verify recommendations with a qualified mechanic.";
 
+export const KNOWN_SERVICE_PACKAGES = [
+  "Initial inspection and oil/service check",
+  "Routine oil, filters and brake inspection",
+  "Major inspection: fluids, filters, brakes and battery",
+  "High-mileage service: fluids, brakes, belts, battery and suspension",
+] as const;
+
+const geminiRecommendationCache = new Map<string, Recommendation>();
+
+export function clearRecommendationCache() {
+  geminiRecommendationCache.clear();
+}
+
+function cacheKey(input: RecommendationInput) {
+  return JSON.stringify([
+    input.make.trim().toLowerCase(),
+    input.model.trim().toLowerCase(),
+    input.year,
+    input.mileage,
+  ]);
+}
+
 function normalizeMileage(value: RecommendationInput["mileage"]) {
   if (value === null || value === undefined || value === "") return null;
   const mileage = typeof value === "number" ? value : Number(value);
@@ -61,7 +83,10 @@ function fallbackRecommendation(mileage: number): Recommendation {
   };
 }
 
-function parseGeminiRecommendation(text: string): Omit<Recommendation, "source" | "syntheticDataDisclaimer"> | null {
+function parseGeminiRecommendation(
+  text: string,
+  input: RecommendationInput,
+): Omit<Recommendation, "source" | "syntheticDataDisclaimer"> | null {
   const cleaned = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   try {
     const value = JSON.parse(cleaned) as Record<string, unknown>;
@@ -75,9 +100,22 @@ function parseGeminiRecommendation(text: string): Omit<Recommendation, "source" 
     ) {
       return null;
     }
+    const serviceName = value.serviceName.trim();
+    const explanation = value.explanation.trim();
+    const mileageText = String(input.mileage);
+    const make = input.make.trim();
+    const model = input.model.trim();
+    if (
+      !KNOWN_SERVICE_PACKAGES.includes(serviceName as (typeof KNOWN_SERVICE_PACKAGES)[number]) ||
+      !explanation.includes(mileageText) ||
+      !explanation.toLowerCase().includes(make.toLowerCase()) ||
+      !explanation.toLowerCase().includes(model.toLowerCase())
+    ) {
+      return null;
+    }
     return {
-      serviceName: value.serviceName.trim(),
-      explanation: value.explanation.trim(),
+      serviceName,
+      explanation,
       nextServiceMileage: Math.round(value.nextServiceMileage),
     };
   } catch {
@@ -90,6 +128,9 @@ async function getGeminiRecommendation(input: RecommendationInput): Promise<Reco
   if (!apiKey || apiKey === "your_gemini_api_key_here") return null;
 
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const key = cacheKey(input);
+  const cached = geminiRecommendationCache.get(key);
+  if (cached) return cached;
   const prompt = [
     "Return one JSON object only, with keys serviceName, explanation, nextServiceMileage.",
     "serviceName: concise service package name.",
@@ -120,13 +161,15 @@ async function getGeminiRecommendation(input: RecommendationInput): Promise<Reco
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     };
     const text = data.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("") ?? "";
-    const parsed = parseGeminiRecommendation(text);
+    const parsed = parseGeminiRecommendation(text, input);
     if (!parsed || parsed.nextServiceMileage <= Number(input.mileage)) return null;
-    return {
+    const recommendation = {
       source: "gemini",
       ...parsed,
       syntheticDataDisclaimer: DISCLAIMER,
-    };
+    } satisfies Recommendation;
+    geminiRecommendationCache.set(key, recommendation);
+    return recommendation;
   } catch {
     return null;
   }

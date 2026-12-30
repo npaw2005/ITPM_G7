@@ -18,9 +18,14 @@ for the Smart Car Service project, not a mechanic's diagnosis.
 2. The recommendation service validates mileage.
 3. If `GEMINI_API_KEY` is available, it requests Gemini with temperature `0`
    and asks for a JSON response.
-4. If the key is missing, the request fails, or Gemini returns invalid JSON,
-   the service returns the deterministic mileage-band fallback.
-5. Every response includes a synthetic-data disclaimer.
+4. Gemini output must use one of the four approved fallback package names and
+   an explanation that names the vehicle make/model and current mileage.
+5. A successful Gemini result is cached in process memory by exact vehicle and
+   mileage input so repeated equal inputs remain reproducible.
+6. If the key is missing, the request fails, Gemini output is rejected, or
+   Gemini returns invalid JSON, the service returns the deterministic
+   mileage-band fallback.
+7. Every response includes a synthetic-data disclaimer.
 
 ## Deterministic fallback
 
@@ -39,8 +44,9 @@ normally prevents these values from being stored.
 
 ## Safety and limitations
 
-- Gemini output is validated for service name, explanation and numeric next
-  service mileage, but it is not a substitute for a qualified mechanic.
+- Gemini output is validated for an approved package name, a traceable
+  explanation, and numeric next service mileage, but it is not a substitute
+  for a qualified mechanic.
 - The project uses synthetic demonstration output and no real vehicle history.
 - Gemini may be unavailable or return invalid output; deterministic fallback
   keeps the feature usable.
