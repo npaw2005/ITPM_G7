@@ -10,7 +10,8 @@ for the Smart Car Service project, not a mechanic's diagnosis.
 
 - `make`, `model`, and `year` from the authenticated owner's car
 - Current `mileage` as a non-negative whole number
-- Optional `GEMINI_API_KEY` and `GEMINI_MODEL`
+- Optional `GEMINI_API_KEY` and `GEMINI_MODEL` (default model:
+  `gemini-3.5-flash-lite`)
 
 ## Behavior
 
@@ -18,8 +19,13 @@ for the Smart Car Service project, not a mechanic's diagnosis.
 2. The recommendation service validates mileage.
 3. If `GEMINI_API_KEY` is available, it requests Gemini with temperature `0`
    and asks for a JSON response.
-4. Gemini output must use one of the four approved fallback package names and
-   an explanation that names the vehicle make/model and current mileage.
+4. Gemini output must use one of these exact approved package names:
+   - `Initial inspection and oil/service check`
+   - `Routine oil, filters and brake inspection`
+   - `Major inspection: fluids, filters, brakes and battery`
+   - `High-mileage service: fluids, brakes, belts, battery and suspension`
+   The explanation must name the vehicle make/model and current mileage;
+   thousands separators in the mileage are accepted.
 5. A successful Gemini result is cached in process memory by exact vehicle and
    mileage input, and concurrent equal requests share one in-flight provider
    request, so repeated equal inputs remain reproducible.

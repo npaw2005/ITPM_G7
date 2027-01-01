@@ -13,7 +13,7 @@ To keep the project simple, fast to scaffold with AI coding agents, and easy to 
 | **Styling** | **Tailwind CSS** |
 | **Database** | **SQLite** (local file DB, e.g., `prisma/dev.db`) via **Prisma ORM** — zero external DB setup |
 | **Auth** | **Simple email/password** with hashed passwords (`bcryptjs`) and signed HTTP-only session cookies (`jose` or `iron-session`); role-based check (`customer` vs. `admin`) |
-| **AI Provider** | **Google Gemini API** (`@google/genai` or REST) reading `GEMINI_API_KEY` and optional `GEMINI_MODEL` (default `gemini-2.5-flash`) from untracked `.env`, with a **deterministic rule-based fallback** when the key is missing or the API fails |
+| **AI Provider** | **Google Gemini API** (`@google/genai` or REST) reading `GEMINI_API_KEY` and optional `GEMINI_MODEL` (default `gemini-3.5-flash-lite`) from untracked `.env`, with a **deterministic rule-based fallback** when the key is missing or the API fails |
 | **Testing & Lint** | **Vitest** (unit & integration tests) + **ESLint** + `tsc --noEmit` |
 | **Package Manager** | **npm** (standard, pre-installed in WSL2 Debian) |
 | **Deployment Target** | **Local-only** (`npm run dev` / `npm run build && npm start`) for Sprint Reviews and demo |
@@ -28,7 +28,7 @@ Copy `.env.example` to `.env` (never commit `.env`):
 # Google Gemini API (used by AI service recommendations — US-2 / US-5)
 # Get the real key privately from the Scrum Master.
 GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 
 # SQLite database path (local file)
 DATABASE_URL="file:./dev.db"

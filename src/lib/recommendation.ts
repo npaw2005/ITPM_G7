@@ -15,6 +15,7 @@ export type Recommendation = {
 
 const DISCLAIMER =
   "Synthetic demonstration output only. Verify recommendations with a qualified mechanic.";
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 export const KNOWN_SERVICE_PACKAGES = [
   "Initial inspection and oil/service check",
@@ -85,6 +86,11 @@ function fallbackRecommendation(mileage: number): Recommendation {
   };
 }
 
+function explanationIncludesMileage(explanation: string, mileage: number) {
+  const mentions = explanation.match(/\b(?:\d{1,3}(?:,\d{3})+|\d+)\b/g) ?? [];
+  return mentions.some((mention) => Number(mention.replace(/,/g, "")) === mileage);
+}
+
 function parseGeminiRecommendation(
   text: string,
   input: RecommendationInput,
@@ -104,12 +110,13 @@ function parseGeminiRecommendation(
     }
     const serviceName = value.serviceName.trim();
     const explanation = value.explanation.trim();
-    const mileageText = String(input.mileage);
+    const mileage = normalizeMileage(input.mileage);
     const make = input.make.trim();
     const model = input.model.trim();
     if (
       !KNOWN_SERVICE_PACKAGES.includes(serviceName as (typeof KNOWN_SERVICE_PACKAGES)[number]) ||
-      !explanation.includes(mileageText) ||
+      mileage === null ||
+      !explanationIncludesMileage(explanation, mileage) ||
       !explanation.toLowerCase().includes(make.toLowerCase()) ||
       !explanation.toLowerCase().includes(model.toLowerCase())
     ) {
@@ -129,7 +136,7 @@ async function getGeminiRecommendation(input: RecommendationInput): Promise<Reco
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey === "your_gemini_api_key_here") return null;
 
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
   const key = cacheKey(input);
   const cached = geminiRecommendationCache.get(key);
   if (cached) return cached;
@@ -137,8 +144,11 @@ async function getGeminiRecommendation(input: RecommendationInput): Promise<Reco
   if (inFlight) return inFlight;
   const prompt = [
     "Return one JSON object only, with keys serviceName, explanation, nextServiceMileage.",
-    "serviceName: concise service package name.",
-    "explanation: explain why it fits the vehicle mileage.",
+    "serviceName: use exactly one approved package name from this list:",
+    ...KNOWN_SERVICE_PACKAGES.map((packageName) => `- ${packageName}`),
+    "Do not rename, combine, or invent a service package.",
+    "explanation: explain why it fits, naming the vehicle make and model and stating the current mileage.",
+    "Write the current mileage as digits; thousands separators are optional.",
     "nextServiceMileage: integer mileage when the next service should be considered.",
     "Do not include markdown or extra text.",
     `Vehicle: ${input.make} ${input.model} ${input.year}.`,
