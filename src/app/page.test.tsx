@@ -53,30 +53,30 @@ describe("car form", () => {
     render(<Home />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/cars"));
 
-    fireEvent.change(screen.getByPlaceholderText("Email"), { target: { value: "dev@example.com" } });
-    fireEvent.change(screen.getByPlaceholderText("Password (8+ characters)"), {
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "dev@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), {
       target: { value: "password123" },
     });
     const loginSubmit = screen
-      .getAllByRole("button", { name: "Login" })
+      .getAllByRole("button", { name: "Sign in" })
       .find((button) => button.getAttribute("type") === "submit");
     if (!loginSubmit) throw new Error("Login submit button missing");
     fireEvent.click(loginSubmit);
-    await screen.findByText("My cars");
+    await screen.findByRole("heading", { name: "My cars" });
 
-    fireEvent.change(screen.getByPlaceholderText("Make"), { target: { value: "Toyota" } });
-    fireEvent.change(screen.getByPlaceholderText("Model"), { target: { value: "Corolla" } });
-    fireEvent.change(screen.getByPlaceholderText("Year"), { target: { value: "2020" } });
-    fireEvent.change(screen.getByPlaceholderText("Mileage"), { target: { value: "25000" } });
-    fireEvent.change(screen.getByPlaceholderText("Year"), { target: { value: "9999" } });
+    fireEvent.change(screen.getByLabelText("Make"), { target: { value: "Toyota" } });
+    fireEvent.change(screen.getByLabelText("Model"), { target: { value: "Corolla" } });
+    fireEvent.change(screen.getByLabelText("Year"), { target: { value: "2020" } });
+    fireEvent.change(screen.getByLabelText("Mileage"), { target: { value: "25000" } });
+    fireEvent.change(screen.getByLabelText("Year"), { target: { value: "9999" } });
     fireEvent.click(screen.getByRole("button", { name: "Add car" }));
     await screen.findByText(/Enter a valid vehicle year/);
 
-    fireEvent.change(screen.getByPlaceholderText("Year"), { target: { value: "2020" } });
+    fireEvent.change(screen.getByLabelText("Year"), { target: { value: "2020" } });
     fireEvent.click(screen.getByRole("button", { name: "Add car" }));
-    await screen.findByText("Toyota Corolla");
-    expect((screen.getByPlaceholderText("Make") as HTMLInputElement).value).toBe("");
-    expect((screen.getByPlaceholderText("Mileage") as HTMLInputElement).value).toBe("");
+    await screen.findByRole("button", { name: "Edit" });
+    expect((screen.getByLabelText("Make") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Mileage") as HTMLInputElement).value).toBe("");
     expect(screen.queryByText(/Enter a valid vehicle year/)).toBeNull();
   }, 15_000);
 
@@ -99,8 +99,14 @@ describe("car form", () => {
         return new Response(JSON.stringify([savedCar]), { status: 200 });
       }
       if (url.startsWith("/api/bookings?date=")) {
+        const selectedDate = new URL(url, "http://localhost").searchParams.get("date");
         return new Response(
-          JSON.stringify({ slots: [{ startsAt: startsAt.toISOString() }], bookings: [] }),
+          JSON.stringify({
+            slots: selectedDate === startsAt.toISOString().slice(0, 10)
+              ? [{ startsAt: startsAt.toISOString() }]
+              : [],
+            bookings: [],
+          }),
           { status: 200 },
         );
       }
@@ -128,19 +134,27 @@ describe("car form", () => {
 
     render(<Home />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/cars"));
-    fireEvent.change(screen.getByPlaceholderText("Email"), {
+    fireEvent.change(screen.getByLabelText("Email address"), {
       target: { value: "dev@example.com" },
     });
-    fireEvent.change(screen.getByPlaceholderText("Password (8+ characters)"), {
+    fireEvent.change(screen.getByLabelText("Password"), {
       target: { value: "password123" },
     });
     const loginSubmit = screen
-      .getAllByRole("button", { name: "Login" })
+      .getAllByRole("button", { name: "Sign in" })
       .find((button) => button.getAttribute("type") === "submit");
     if (!loginSubmit) throw new Error("Login submit button missing");
     fireEvent.click(loginSubmit);
 
-    await screen.findByText("Toyota Corolla");
+    await screen.findByRole("button", { name: "Book service" });
+    const dateLabel = startsAt.toLocaleDateString("en-US", {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+    fireEvent.click(screen.getByRole("button", { name: dateLabel }));
     await waitFor(() => {
       expect((screen.getByLabelText("Available time (UTC)") as HTMLSelectElement).disabled)
         .toBe(false);
@@ -157,7 +171,64 @@ describe("car form", () => {
       })} UTC.`,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByText("Upcoming bookings")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Cancel booking" }));
+    await screen.findByText("You have no upcoming bookings.");
+  });
+
+  it("edits a car in an accessible form instead of using browser prompts", async () => {
+    let carGetCount = 0;
+    const prompt = vi.spyOn(window, "prompt");
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/cars" && !init?.method) {
+        carGetCount += 1;
+        if (carGetCount === 1) {
+          return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 });
+        }
+        return new Response(JSON.stringify([savedCar]), { status: 200 });
+      }
+      if (url === "/api/auth/login") {
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }
+      if (url === "/api/cars/car-1" && init?.method === "PATCH") {
+        return new Response(JSON.stringify({ ...savedCar, mileage: 30_000 }), { status: 200 });
+      }
+      if (url.startsWith("/api/bookings?date=")) {
+        return new Response(JSON.stringify({ slots: [], bookings: [] }), { status: 200 });
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<Home />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/cars"));
+    fireEvent.change(screen.getByLabelText("Email address"), {
+      target: { value: "dev@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "password123" },
+    });
+    const loginSubmit = screen
+      .getAllByRole("button", { name: "Sign in" })
+      .find((button) => button.getAttribute("type") === "submit");
+    if (!loginSubmit) throw new Error("Login submit button missing");
+    fireEvent.click(loginSubmit);
+
+    await screen.findByRole("button", { name: "Edit" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit Toyota Corolla" });
+    fireEvent.change(screen.getByLabelText("Mileage", { selector: "#edit-mileage" }), {
+      target: { value: "30000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await screen.findByText("Car details updated.");
+    expect(prompt).not.toHaveBeenCalled();
+    expect(dialog).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/cars/car-1",
+      expect.objectContaining({ method: "PATCH" }),
+    );
   });
 });
