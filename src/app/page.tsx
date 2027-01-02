@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { AppShell, Surface, type AppNavigationItem } from "@/components/app-shell";
+import { AdminAppointments } from "@/components/admin-appointments";
 import { bookingServices } from "@/lib/booking";
 
 type Car = {
@@ -107,6 +108,7 @@ function FieldError({ errors, id }: { errors?: string[]; id?: string }) {
 export default function Home() {
   const [authenticated, setAuthenticated] = useState(false);
   const [sessionChecked, setSessionChecked] = useState(false);
+  const [role, setRole] = useState("customer");
   const [cars, setCars] = useState<Car[]>([]);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState<"error" | "success">("error");
@@ -124,6 +126,20 @@ export default function Home() {
   const [bookingDataDate, setBookingDataDate] = useState<string | null>(null);
   const [bookingConfirmation, setBookingConfirmation] = useState<Booking | null>(null);
   const bookingDataLoaded = authenticated && bookingDataDate === bookingDate;
+
+  async function loadSession() {
+    try {
+      const response = await fetch("/api/auth/session");
+      if (response.ok) {
+        const data = await response.json();
+        setRole(data.role === "admin" ? "admin" : "customer");
+      } else {
+        setRole("customer");
+      }
+    } catch {
+      setRole("customer");
+    }
+  }
 
   async function loadCars() {
     const response = await fetch("/api/cars");
@@ -153,6 +169,7 @@ export default function Home() {
       setTodayUtc(today);
       setBookingDate(today);
       setCalendarMonth(`${today.slice(0, 7)}-01`);
+      void loadSession();
       void loadCars();
     }, 0);
     return () => window.clearTimeout(timer);
@@ -216,6 +233,7 @@ export default function Home() {
       return;
     }
     clearMessage();
+    setRole(data.role === "admin" ? "admin" : "customer");
     await loadCars();
   }
 
@@ -337,6 +355,7 @@ export default function Home() {
       return;
     }
     setAuthenticated(false);
+    setRole("customer");
     setCars([]);
     setBookingSlots([]);
     setBookings([]);
@@ -359,6 +378,9 @@ export default function Home() {
         { href: "#cars", label: "My cars" },
         { href: "#recommendations", label: "Recommendations" },
         { href: "#bookings", label: "Bookings" },
+        ...(role === "admin"
+          ? [{ href: "#admin-appointments", label: "Admin appointments" }]
+          : []),
       ]
     : [];
 
@@ -458,6 +480,8 @@ export default function Home() {
                 Sign out
               </button>
             </section>
+
+            {role === "admin" && <AdminAppointments />}
 
             <div className="content-grid">
               <Surface id="cars" className="workspace-section">

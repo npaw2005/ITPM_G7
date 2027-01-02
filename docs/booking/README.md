@@ -28,6 +28,16 @@ rules are established.
 - `POST /api/bookings` accepts `{ "carId", "serviceName", "startsAt" }`, where
   `startsAt` is an ISO UTC timestamp.
 - `DELETE /api/bookings/{id}` cancels an owned future booking.
+- `GET /api/admin/appointments?status=ALL&date=YYYY-MM-DD` lists appointment
+  records for authenticated administrators. Status must be `ALL`, `BOOKED`,
+  `CANCELLED`, or `COMPLETED`; the date filter is optional and uses UTC.
+  The response exposes only the customer name and operational car details
+  (`make`, `model`, `year`, and registration) required for service visibility.
+- `GET /api/events/appointments` provides a server-sent event stream. Booking
+  creation and cancellation publish `appointments-changed` immediately; the
+  admin UI also keeps a 5-second fallback refresh for database changes made
+  outside the application routes. Subscription requires an authenticated
+  administrator; unauthenticated and customer sessions receive 401/403.
 
 The database enforces one active booking per start time with a partial unique
 index, so simultaneous booking requests cannot claim the same slot.

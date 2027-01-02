@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { publishAppointmentChange } from "@/lib/realtime";
 import { getSession } from "@/lib/session";
 
 export async function DELETE(
@@ -36,5 +37,6 @@ export async function DELETE(
       { status: 409 },
     );
   }
+  publishAppointmentChange();
   return NextResponse.json({ ok: true });
 }

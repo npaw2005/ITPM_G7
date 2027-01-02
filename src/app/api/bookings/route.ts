@@ -7,6 +7,7 @@ import {
   isBookableSlot,
 } from "@/lib/booking";
 import { prisma } from "@/lib/prisma";
+import { publishAppointmentChange } from "@/lib/realtime";
 import { getSession } from "@/lib/session";
 
 export async function GET(request: Request) {
@@ -86,6 +87,7 @@ export async function POST(request: Request) {
       },
       include: { car: { select: { make: true, model: true } } },
     });
+    publishAppointmentChange();
     return NextResponse.json(booking, { status: 201 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
