@@ -112,5 +112,12 @@ describe("admin appointments API", () => {
         )
       ).status,
     ).toBe(400);
+    expect(
+      (
+        await listAppointments(
+          new Request("http://localhost/api/admin/appointments?date=2030-02-30"),
+        )
+      ).status,
+    ).toBe(400);
   });
 });

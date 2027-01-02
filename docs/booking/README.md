@@ -33,6 +33,10 @@ rules are established.
   `CANCELLED`, or `COMPLETED`; the date filter is optional and uses UTC.
   The response exposes only the customer name and operational car details
   (`make`, `model`, `year`, and registration) required for service visibility.
+- `GET /api/events/appointments` provides a server-sent event stream. Booking
+  creation and cancellation publish `appointments-changed` immediately; the
+  admin UI also keeps a 5-second fallback refresh for database changes made
+  outside the application routes.
 
 The database enforces one active booking per start time with a partial unique
 index, so simultaneous booking requests cannot claim the same slot.

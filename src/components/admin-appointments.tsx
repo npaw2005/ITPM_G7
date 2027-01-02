@@ -64,10 +64,18 @@ export function AdminAppointments() {
 
   useEffect(() => {
     const initial = window.setTimeout(() => void loadAppointments(), 0);
-    const timer = window.setInterval(() => void loadAppointments(), 30_000);
+    const fallbackTimer = window.setInterval(() => void loadAppointments(), 5_000);
+    let eventSource: EventSource | null = null;
+    if (typeof EventSource !== "undefined") {
+      eventSource = new EventSource("/api/events/appointments");
+      eventSource.addEventListener("appointments-changed", () => {
+        void loadAppointments();
+      });
+    }
     return () => {
       window.clearTimeout(initial);
-      window.clearInterval(timer);
+      window.clearInterval(fallbackTimer);
+      eventSource?.close();
     };
   }, [loadAppointments]);
 

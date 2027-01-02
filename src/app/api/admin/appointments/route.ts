@@ -28,7 +28,10 @@ export async function GET(request: Request) {
   let dateWhere = {};
   if (date) {
     const start = new Date(`${date}T00:00:00.000Z`);
-    if (Number.isNaN(start.getTime())) {
+    if (
+      Number.isNaN(start.getTime()) ||
+      start.toISOString().slice(0, 10) !== date
+    ) {
       return NextResponse.json({ error: "Choose a valid date." }, { status: 400 });
     }
     const end = new Date(start);
