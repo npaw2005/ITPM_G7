@@ -1,6 +1,23 @@
 import { subscribeToAppointments } from "@/lib/realtime";
+import { requireAdmin } from "@/lib/authorization";
+import { getSession } from "@/lib/session";
 
-export function GET(request: Request) {
+export async function GET(request: Request) {
+  const session = await getSession();
+  if (!session) return new Response(JSON.stringify({ error: "Unauthorized" }), {
+    status: 401,
+    headers: { "Content-Type": "application/json" },
+  });
+
+  try {
+    requireAdmin(session.role);
+  } catch {
+    return new Response(JSON.stringify({ error: "Forbidden" }), {
+      status: 403,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
   const encoder = new TextEncoder();
   let unsubscribe = () => {};
 

@@ -36,7 +36,8 @@ rules are established.
 - `GET /api/events/appointments` provides a server-sent event stream. Booking
   creation and cancellation publish `appointments-changed` immediately; the
   admin UI also keeps a 5-second fallback refresh for database changes made
-  outside the application routes.
+  outside the application routes. Subscription requires an authenticated
+  administrator; unauthenticated and customer sessions receive 401/403.
 
 The database enforces one active booking per start time with a partial unique
 index, so simultaneous booking requests cannot claim the same slot.
